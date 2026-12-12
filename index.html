@@ -56,7 +56,8 @@
   <div id="form"></div>
 
   <div class="actions">
-    <button id="copy">Copy my answers</button>
+    <button id="send">Send answers</button>
+    <button class="sec" id="copy">Copy my answers</button>
     <button class="sec" id="reset">Reset</button>
     <span class="toast" id="toast"></span>
   </div>
@@ -177,6 +178,29 @@ document.getElementById("copy").onclick = async () => {
   const txt = build(), o = document.getElementById("out");
   try { await navigator.clipboard.writeText(txt); toast("Copied!"); }
   catch { o.style.display = "block"; o.value = txt; o.select(); toast("Select & copy the text below"); }
+};
+// Discord webhook (base64-encoded). Leave empty to disable sending.
+const HOOK_B64 = "";
+const HOOK = HOOK_B64 ? atob(HOOK_B64) : "";
+document.getElementById("send").onclick = async () => {
+  const btn = document.getElementById("send");
+  if (!HOOK) { toast("Sending is not set up yet – use Copy"); return; }
+  if (!Object.keys(state.ans).length && !Object.values(state.who).some(v => (v||"").trim())) { toast("Please answer at least one question"); return; }
+  const blocks = build().trim().split("\n\n"), chunks = []; let cur = "";
+  blocks.forEach(b => { if ((cur + "\n\n" + b).length > 1800) { chunks.push(cur); cur = b; } else cur = cur ? cur + "\n\n" + b : b; });
+  if (cur) chunks.push(cur);
+  btn.disabled = true; btn.textContent = "Sending…";
+  try {
+    for (const c of chunks) {
+      const res = await fetch(HOOK, { method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({ username:"Alliance Survey", content:c, allowed_mentions:{parse:[]} }) });
+      if (!res.ok) throw new Error(res.status);
+    }
+    btn.textContent = "Sent ✓"; toast("Thanks! Your answers were sent.");
+    setTimeout(() => { btn.disabled = false; btn.textContent = "Send answers"; }, 4000);
+  } catch (e) {
+    btn.disabled = false; btn.textContent = "Send answers"; toast("Sending failed – please use Copy instead");
+  }
 };
 document.getElementById("reset").onclick = () => {
   store.del(); state = {name:"",ans:{},txt:{},who:{}}; location.reload();
