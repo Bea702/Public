@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alliance Questions</title>
+<meta name="claude:search" content="A short survey form for a mobile-game alliance with 11 questions. Each question offers two opposing answers, a neutral answer and a free-text field; the last asks who should hold leadership ranks. Dark card layout. Answers can be copied as text.">
+<style>
+  :root { --bg:#0f1420; --card:#181f30; --line:#2a3350; --text:#e8ecf5; --muted:#8e99b8; --a:#e5534b; --n:#d9a441; --b:#3fb27f; --accent:#6c8cff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+  .wrap { max-width:820px; margin:0 auto; padding:28px 16px 80px; }
+  h1 { margin:0 0 4px; font-size:1.8rem; }
+  .sub { color:var(--muted); margin-bottom:20px; }
+  .progress { position:sticky; top:0; z-index:5; background:var(--bg); padding:10px 0; }
+  .bar { height:8px; background:var(--line); border-radius:99px; overflow:hidden; }
+  .bar > div { height:100%; width:0; background:var(--accent); transition:width .25s; }
+  .pcount { font-size:.8rem; color:var(--muted); margin-top:4px; }
+  .section { margin:30px 0 10px; font-size:.8rem; letter-spacing:.12em; text-transform:uppercase; color:var(--accent); font-weight:700; }
+  .name { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); font-size:1rem; margin-bottom:6px; }
+  .q { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin:14px 0; }
+  .q h2 { margin:0 0 12px; font-size:1.05rem; }
+  .q h2 span { color:var(--accent); margin-right:6px; }
+  .opt { display:block; position:relative; border:1.5px solid var(--line); border-radius:10px; padding:10px 12px 10px 40px; margin:8px 0; cursor:pointer; transition:.15s; }
+  .opt:hover { background:#1e2740; }
+  .opt input { position:absolute; left:13px; top:14px; accent-color:var(--accent); }
+  .opt b { display:inline-block; font-size:.7rem; letter-spacing:.06em; text-transform:uppercase; margin-right:6px; padding:1px 7px; border-radius:99px; color:#10131c; }
+  .opt.a b { background:var(--a); } .opt.n b { background:var(--n); } .opt.b b { background:var(--b); }
+  .opt.a:has(input:checked) { border-color:var(--a); background:rgba(229,83,75,.12); }
+  .opt.n:has(input:checked) { border-color:var(--n); background:rgba(217,164,65,.12); }
+  .opt.b:has(input:checked) { border-color:var(--b); background:rgba(63,178,127,.12); }
+  textarea { width:100%; min-height:64px; margin-top:6px; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:#121828; color:var(--text); font:inherit; resize:vertical; }
+  textarea:focus,.name:focus { outline:2px solid var(--accent); border-color:transparent; }
+  .whorow { display:flex; align-items:center; gap:10px; margin:8px 0; }
+  .whorow b { min-width:34px; color:var(--accent); }
+  .whorow .name { margin:0; }
+  .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:24px; }
+  button { padding:11px 18px; border-radius:10px; border:0; font-size:1rem; font-weight:600; cursor:pointer; background:var(--accent); color:#fff; }
+  button.sec { background:var(--card); border:1px solid var(--line); color:var(--text); }
+  #out { display:none; width:100%; min-height:260px; margin-top:16px; font-family:ui-monospace,monospace; font-size:.85rem; }
+  .toast { color:var(--b); align-self:center; font-size:.9rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Alliance Questions</h1>
+  <div class="sub">Pick the option that fits best (or neutral) and add your own thoughts if you like.</div>
+
+  <div class="progress">
+    <div class="bar"><div id="bar"></div></div>
+    <div class="pcount" id="pcount">0 / 11 answered</div>
+  </div>
+
+  <input class="name" id="name" placeholder="Your name / in-game name (optional)">
+
+  <div id="form"></div>
+
+  <div class="actions">
+    <button id="copy">Copy my answers</button>
+    <button class="sec" id="reset">Reset</button>
+    <span class="toast" id="toast"></span>
+  </div>
+  <textarea id="out" readonly></textarea>
+</div>
+
+<script>
+const DATA = [
+ { section:"Alliance Rules & Focus", items:[
+  { q:"What is our main focus as an alliance – what do we want to stand for?",
+    a:"Competitive – we stand for winning: top rankings in KvK and events come first.",
+    n:"Balanced – community comes first, but we take part in events seriously.",
+    b:"Casual – we stand for fun, a friendly atmosphere and relaxed play." },
+  { q:"How do we deal with members who keep messing up? Do we have a warning system (e.g. 1st reminder, 2nd warning, 3rd kick)?",
+    a:"Strict, fixed system: 1st reminder, 2nd warning, 3rd kick – for everyone, no exceptions.",
+    n:"Loose guideline: the system exists, but leadership decides case by case.",
+    b:"No formal system: we talk to people and only kick in severe cases." },
+  { q:"How do we deal with members who push outside of KvK? Do we make exceptions, and if so, for whom or in which situations?",
+    a:"No exceptions: pushing outside KvK is not allowed, for anyone.",
+    n:"Exceptions only in clearly defined situations, approved by R4/R5.",
+    b:"Flexible: members may push outside KvK, we trust their judgment." },
+  { q:"What are the consequences for members who ignore our guides and hints?",
+    a:"Clear consequences right away: ignoring guides leads to a warning or kick.",
+    n:"A personal reminder first, consequences only if it keeps happening.",
+    b:"No consequences: guides are recommendations, not rules." },
+  { q:"Do we focus on playing relaxed or on winning events? Or do we aim for a middle ground, and what would that look like?",
+    a:"Winning events is the priority – relaxed play comes second.",
+    n:"Middle ground: go all-in on key events (e.g. KvK), stay relaxed otherwise.",
+    b:"Relaxed play comes first – events are a nice bonus." }
+ ]},
+ { section:"Members & Events", items:[
+  { q:"What criteria do we use to accept new members (power, activity, language, time zone)?",
+    a:"Strict criteria: minimum power and activity, shared language and fitting time zone required.",
+    n:"Guidelines for power/activity/language, with individual review of each applicant.",
+    b:"Open door: everyone who wants to play with us is welcome." },
+  { q:"How do we reward active players, e.g. with titles, ranks or priority for resources?",
+    a:"Clear merit system: most active players get titles, ranks and resource priority.",
+    n:"Occasional rewards for standout contributions (e.g. after events).",
+    b:"No special rewards: everyone is treated equally." }
+ ]},
+ { section:"Leadership", items:[
+  { q:"How do we split tasks among the R4/R3 (recruiting, events, diplomacy, guides)?",
+    a:"Fixed responsibilities: each R4/R3 owns one clearly defined area.",
+    n:"Main areas are assigned, but R4/R3 help each other out.",
+    b:"No fixed roles: everyone does what is needed at the moment." },
+  { q:"How do we make decisions: does R5 decide alone, do we vote, or do we need a majority in management?",
+    a:"R5 decides alone – fast and clear.",
+    n:"R5 decides after hearing the R4s' opinions.",
+    b:"Majority vote in management – every R4 has an equal say." },
+  { q:"How do we handle conflicts between members or within management itself?",
+    a:"Leadership steps in and decides – the ruling is binding.",
+    n:"Talk it out first, escalate to leadership only if that fails.",
+    b:"Parties settle it among themselves – leadership only mediates if asked." }
+ ]},
+ { section:"Future Leadership", items:[
+  { q:"Who do you see as R5, R4 and R3 in the future?", who:true }
+ ]}
+];
+
+const KEY = "alliance-survey-v2";
+const store = { get(){ try { return localStorage.getItem(KEY); } catch(e){ return null; } }, set(v){ try { localStorage.setItem(KEY,v); } catch(e){} }, del(){ try { localStorage.removeItem(KEY); } catch(e){} } };
+let state; try { state = JSON.parse(store.get() || '{"name":"","ans":{},"txt":{},"who":{}}'); } catch(e){ state = {name:"",ans:{},txt:{},who:{}}; }
+state.who = state.who || {};
+const TOTAL = 11;
+const esc = v => (v||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+const form = document.getElementById("form");
+let n = 0;
+const LBL = {a:"Option A", n:"Neutral", b:"Option B"};
+
+DATA.forEach(sec => {
+  const h = document.createElement("div"); h.className = "section"; h.textContent = sec.section; form.appendChild(h);
+  sec.items.forEach(it => {
+    n++; const id = n;
+    const d = document.createElement("div"); d.className = "q";
+    if (it.who) {
+      d.innerHTML = `<h2><span>${id}.</span>${it.q}</h2>` +
+        ["R5","R4","R3"].map(r => `<label class="whorow"><b>${r}</b><input class="name who" data-r="${r}" placeholder="Name(s) for ${r}" value="${esc(state.who[r])}"></label>`).join("") +
+        `<textarea data-id="${id}" placeholder="Reasons or comments (optional)">${esc(state.txt[id])}</textarea>`;
+      form.appendChild(d); return;
+    }
+    d.innerHTML = `<h2><span>${id}.</span>${it.q}</h2>` +
+      ["a","n","b"].map(k => `<label class="opt ${k}"><input type="radio" name="q${id}" value="${k}"${state.ans[id]===k?" checked":""}><b>${LBL[k]}</b>${it[k]}</label>`).join("") +
+      `<textarea data-id="${id}" placeholder="Your own answer or comment (optional)">${(state.txt[id]||"").replace(/</g,"&lt;")}</textarea>`;
+    form.appendChild(d);
+  });
+});
+
+document.getElementById("name").value = state.name || "";
+const save = () => { store.set(JSON.stringify(state)); progress(); };
+function progress() {
+  const c = Object.keys(state.ans).length + (Object.values(state.who).some(v => (v||"").trim()) ? 1 : 0);
+  document.getElementById("bar").style.width = (c/TOTAL*100) + "%";
+  document.getElementById("pcount").textContent = c + " / " + TOTAL + " answered";
+}
+form.addEventListener("change", e => { if (e.target.type === "radio") { state.ans[e.target.name.slice(1)] = e.target.value; save(); } });
+form.addEventListener("input", e => { if (e.target.classList.contains("who")) { state.who[e.target.dataset.r] = e.target.value; save(); return; } if (e.target.tagName === "TEXTAREA") { state.txt[e.target.dataset.id] = e.target.value; save(); } });
+document.getElementById("name").addEventListener("input", e => { state.name = e.target.value; save(); });
+
+function build() {
+  let out = "ALLIANCE QUESTIONS – ANSWERS\n" + (state.name ? "From: " + state.name + "\n" : "") + "\n";
+  let i = 0;
+  DATA.forEach(sec => sec.items.forEach(it => {
+    i++;
+    if (it.who) {
+      out += i + ". " + it.q + "\n" + ["R5","R4","R3"].map(r => "   " + r + ": " + ((state.who[r]||"").trim() || "(no suggestion)")).join("\n") + "\n";
+      if ((state.txt[i]||"").trim()) out += "   ✎ " + state.txt[i].trim() + "\n";
+      out += "\n"; return;
+    }
+    const k = state.ans[i];
+    out += i + ". " + it.q + "\n   → " + (k ? LBL[k] + ": " + it[k] : "(no choice)") + "\n";
+    if ((state.txt[i]||"").trim()) out += "   ✎ " + state.txt[i].trim() + "\n";
+    out += "\n";
+  }));
+  return out;
+}
+const toast = m => { const t = document.getElementById("toast"); t.textContent = m; setTimeout(() => t.textContent = "", 2500); };
+document.getElementById("copy").onclick = async () => {
+  const txt = build(), o = document.getElementById("out");
+  try { await navigator.clipboard.writeText(txt); toast("Copied!"); }
+  catch { o.style.display = "block"; o.value = txt; o.select(); toast("Select & copy the text below"); }
+};
+document.getElementById("reset").onclick = () => {
+  store.del(); state = {name:"",ans:{},txt:{},who:{}}; location.reload();
+};
+progress();
+</script>
+</body>
+</html>
