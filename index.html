@@ -51,7 +51,7 @@
     <div class="pcount" id="pcount">0 / 11 answered</div>
   </div>
 
-  <input class="name" id="name" placeholder="Your name / in-game name (optional)">
+  <input class="name" id="name" placeholder="Your in-game name (required)" required aria-required="true">
 
   <div id="form"></div>
 
@@ -174,7 +174,14 @@ function build() {
   return out;
 }
 const toast = m => { const t = document.getElementById("toast"); t.textContent = m; setTimeout(() => t.textContent = "", 2500); };
+function needName() {
+  const el = document.getElementById("name");
+  if ((state.name || "").trim()) { el.style.outline = ""; return true; }
+  el.style.outline = "2px solid var(--a)"; el.focus(); el.scrollIntoView({block:"center"});
+  toast("Please enter your in-game name first"); return false;
+}
 document.getElementById("copy").onclick = async () => {
+  if (!needName()) return;
   const txt = build(), o = document.getElementById("out");
   try { await navigator.clipboard.writeText(txt); toast("Copied!"); }
   catch { o.style.display = "block"; o.value = txt; o.select(); toast("Select & copy the text below"); }
@@ -184,13 +191,14 @@ const ACCESS_KEY = "69618b23-e737-42d3-9fb8-6c544ea11b4e";
 document.getElementById("send").onclick = async () => {
   const btn = document.getElementById("send");
   if (!ACCESS_KEY) { toast("Sending is not set up yet – use Copy"); return; }
+  if (!needName()) return;
   if (!Object.keys(state.ans).length && !Object.values(state.who).some(v => (v||"").trim())) { toast("Please answer at least one question"); return; }
   btn.disabled = true; btn.textContent = "Sending…";
   try {
     const res = await fetch("https://api.web3forms.com/submit", { method:"POST",
       headers:{"Content-Type":"application/json", "Accept":"application/json"},
-      body: JSON.stringify({ access_key:ACCESS_KEY, subject:"Alliance Survey" + (state.name ? " – " + state.name : ""),
-        from_name: state.name || "Anonymous", message: build() }) });
+      body: JSON.stringify({ access_key:ACCESS_KEY, subject:"Alliance Survey – " + state.name.trim(),
+        from_name: state.name.trim(), message: build() }) });
     const j = await res.json();
     if (!res.ok || !j.success) throw new Error(j.message || res.status);
     btn.textContent = "Sent ✓"; toast("Thanks! Your answers were sent.");
