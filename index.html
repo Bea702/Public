@@ -38,138 +38,184 @@
   button { padding:11px 18px; border-radius:10px; border:0; font-size:1rem; font-weight:600; cursor:pointer; background:var(--accent); color:#fff; }
   button.sec { background:var(--card); border:1px solid var(--line); color:var(--text); }
   #out { display:none; width:100%; min-height:260px; margin-top:16px; font-family:ui-monospace,monospace; font-size:.85rem; }
+  .lang { display:flex; gap:6px; justify-content:flex-end; margin-bottom:6px; }
+  .lang button { padding:6px 12px; font-size:.85rem; background:var(--card); border:1px solid var(--line); color:var(--muted); }
+  .lang button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
   .toast { color:var(--b); align-self:center; font-size:.9rem; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Alliance Questions</h1>
-  <div class="sub">Pick the option that fits best (or neutral) and add your own thoughts if you like.</div>
+  <div class="lang"><button id="l-en" data-l="en">English</button><button id="l-tr" data-l="tr">Türkçe</button></div>
+  <h1 id="t-title"></h1>
+  <div class="sub" id="t-sub"></div>
 
   <div class="progress">
     <div class="bar"><div id="bar"></div></div>
-    <div class="pcount" id="pcount">0 / 11 answered</div>
+    <div class="pcount" id="pcount"></div>
   </div>
 
-  <input class="name" id="name" placeholder="Your in-game name (required)" required aria-required="true">
+  <input class="name" id="name" required aria-required="true">
 
   <div id="form"></div>
 
   <div class="actions">
-    <button id="send">Send answers</button>
-    <button class="sec" id="copy">Copy my answers</button>
-    <button class="sec" id="reset">Reset</button>
+    <button id="send"></button>
+    <button class="sec" id="copy"></button>
+    <button class="sec" id="reset"></button>
     <span class="toast" id="toast"></span>
   </div>
   <textarea id="out" readonly></textarea>
 </div>
 
 <script>
+// Each text: [English, Türkçe, Deutsch]. Answers are always sent to the organiser in German.
+const UI = {
+  title:["Alliance Questions","İttifak Soruları","Allianz-Fragen"],
+  sub:["Pick the option that fits best (or neutral) and add your own thoughts if you like.","Sana en uygun seçeneği (veya nötr olanı) seç, istersen kendi düşüncelerini de ekle.",""],
+  name:["Your in-game name (required)","Oyun içi adın (zorunlu)",""],
+  answered:["answered","cevaplandı",""],
+  send:["Send answers","Cevapları gönder",""],
+  copy:["Copy my answers","Cevaplarımı kopyala",""],
+  reset:["Reset","Sıfırla",""],
+  free:["Your own answer or comment (optional)","Kendi cevabın veya yorumun (isteğe bağlı)",""],
+  why:["Reasons or comments (optional)","Gerekçe veya yorum (isteğe bağlı)",""],
+  whoPh:["Name(s) for","İsim(ler):",""],
+  lblA:["Option A","Seçenek A","Option A"], lblN:["Neutral","Nötr","Neutral"], lblB:["Option B","Seçenek B","Option B"],
+  copied:["Copied!","Kopyalandı!",""],
+  selcopy:["Select & copy the text below","Aşağıdaki metni seçip kopyala",""],
+  needName:["Please enter your in-game name first","Lütfen önce oyun içi adını gir",""],
+  needOne:["Please answer at least one question","Lütfen en az bir soruyu cevapla",""],
+  sending:["Sending…","Gönderiliyor…",""],
+  sentBtn:["Sent ✓","Gönderildi ✓",""],
+  thanks:["Thanks! Your answers were sent.","Teşekkürler! Cevapların gönderildi.",""],
+  fail:["Sending failed – please use Copy instead","Gönderilemedi – lütfen bunun yerine Kopyala'yı kullan",""],
+  noKey:["Sending is not set up yet – use Copy","Gönderme henüz hazır değil – Kopyala'yı kullan",""],
+  confirmReset:["Delete all answers?","Tüm cevaplar silinsin mi?",""]
+};
 const DATA = [
- { section:"Alliance Rules & Focus", items:[
-  { q:"What is our main focus as an alliance – what do we want to stand for?",
-    a:"Competitive – we stand for winning: top rankings in KvK and events come first.",
-    n:"Balanced – community comes first, but we take part in events seriously.",
-    b:"Casual – we stand for fun, a friendly atmosphere and relaxed play." },
-  { q:"How do we deal with members who keep messing up? Do we have a warning system (e.g. 1st reminder, 2nd warning, 3rd kick)?",
-    a:"Strict, fixed system: 1st reminder, 2nd warning, 3rd kick – for everyone, no exceptions.",
-    n:"Loose guideline: the system exists, but leadership decides case by case.",
-    b:"No formal system: we talk to people and only kick in severe cases." },
-  { q:"How do we deal with members who push outside of KvK? Do we make exceptions, and if so, for whom or in which situations?",
-    a:"No exceptions: pushing outside KvK is not allowed, for anyone.",
-    n:"Exceptions only in clearly defined situations, approved by R4/R5.",
-    b:"Flexible: members may push outside KvK, we trust their judgment." },
-  { q:"What are the consequences for members who ignore our guides and hints?",
-    a:"Clear consequences right away: ignoring guides leads to a warning or kick.",
-    n:"A personal reminder first, consequences only if it keeps happening.",
-    b:"No consequences: guides are recommendations, not rules." },
-  { q:"Do we focus on playing relaxed or on winning events? Or do we aim for a middle ground, and what would that look like?",
-    a:"Winning events is the priority – relaxed play comes second.",
-    n:"Middle ground: go all-in on key events (e.g. KvK), stay relaxed otherwise.",
-    b:"Relaxed play comes first – events are a nice bonus." }
+ { section:["Alliance Rules & Focus","İttifak Kuralları ve Odak","Allianz-Regeln & Fokus"], items:[
+  { q:["What is our main focus as an alliance – what do we want to stand for?","İttifak olarak ana odağımız nedir – neyi savunmak istiyoruz?","Was ist unser Hauptfokus als Allianz – wofür wollen wir stehen?"],
+    a:["Competitive – we stand for winning: top rankings in KvK and events come first.","Rekabetçi – kazanmayı savunuyoruz: KvK ve etkinliklerde zirve sıralamalar her şeyden önce gelir.","Kompetitiv – wir stehen für den Sieg: Top-Platzierungen in KvK und Events haben Vorrang."],
+    n:["Balanced – community comes first, but we take part in events seriously.","Dengeli – önce topluluk gelir, ama etkinliklere ciddi şekilde katılırız.","Ausgewogen – die Community steht an erster Stelle, aber wir nehmen Events ernst."],
+    b:["Casual – we stand for fun, a friendly atmosphere and relaxed play.","Rahat – eğlenceyi, samimi bir ortamı ve rahat oyunu savunuyoruz.","Entspannt – wir stehen für Spaß, eine freundliche Atmosphäre und entspanntes Spielen."] },
+  { q:["How do we deal with members who keep messing up? Do we have a warning system (e.g. 1st reminder, 2nd warning, 3rd kick)?","Sürekli hata yapan üyelerle nasıl başa çıkıyoruz? Bir uyarı sistemimiz var mı (ör. 1. hatırlatma, 2. uyarı, 3. atılma)?","Wie gehen wir mit Mitgliedern um, die immer wieder Fehler machen? Haben wir ein Verwarnsystem (z. B. 1. Erinnerung, 2. Verwarnung, 3. Kick)?"],
+    a:["Strict, fixed system: 1st reminder, 2nd warning, 3rd kick – for everyone, no exceptions.","Katı, sabit sistem: 1. hatırlatma, 2. uyarı, 3. atılma – herkes için, istisnasız.","Striktes, festes System: 1. Erinnerung, 2. Verwarnung, 3. Kick – für alle, keine Ausnahmen."],
+    n:["Loose guideline: the system exists, but leadership decides case by case.","Gevşek kural: sistem var, ama yönetim duruma göre karar verir.","Lockere Richtlinie: Das System existiert, aber die Führung entscheidet von Fall zu Fall."],
+    b:["No formal system: we talk to people and only kick in severe cases.","Resmi sistem yok: insanlarla konuşuruz, sadece ağır durumlarda atarız.","Kein formelles System: Wir reden mit den Leuten und kicken nur in schweren Fällen."] },
+  { q:["How do we deal with members who push outside of KvK? Do we make exceptions, and if so, for whom or in which situations?","KvK dışında push yapan üyelerle nasıl başa çıkıyoruz? İstisna yapıyor muyuz, yapıyorsak kimler için veya hangi durumlarda?","Wie gehen wir mit Mitgliedern um, die außerhalb der KvK pushen? Machen wir Ausnahmen, und wenn ja, für wen oder in welchen Situationen?"],
+    a:["No exceptions: pushing outside KvK is not allowed, for anyone.","İstisna yok: KvK dışında push yapmak kimse için yasaktır.","Keine Ausnahmen: Pushen außerhalb der KvK ist für niemanden erlaubt."],
+    n:["Exceptions only in clearly defined situations, approved by R4/R5.","İstisnalar sadece net tanımlı durumlarda, R4/R5 onayıyla.","Ausnahmen nur in klar definierten Situationen, mit Freigabe durch R4/R5."],
+    b:["Flexible: members may push outside KvK, we trust their judgment.","Esnek: üyeler KvK dışında push yapabilir, onların kararına güveniriz.","Flexibel: Mitglieder dürfen außerhalb der KvK pushen, wir vertrauen ihrem Urteil."] },
+  { q:["What are the consequences for members who ignore our guides and hints?","Rehberlerimizi ve ipuçlarımızı görmezden gelen üyeler için sonuçlar neler olmalı?","Welche Konsequenzen gibt es für Mitglieder, die unsere Guides und Hinweise ignorieren?"],
+    a:["Clear consequences right away: ignoring guides leads to a warning or kick.","Hemen net sonuçlar: rehberleri görmezden gelmek uyarıya veya atılmaya yol açar.","Sofort klare Konsequenzen: Wer Guides ignoriert, bekommt eine Verwarnung oder einen Kick."],
+    n:["A personal reminder first, consequences only if it keeps happening.","Önce kişisel hatırlatma, tekrarlanırsa sonuç.","Zuerst eine persönliche Erinnerung, Konsequenzen nur, wenn es sich wiederholt."],
+    b:["No consequences: guides are recommendations, not rules.","Sonuç yok: rehberler kural değil, öneridir.","Keine Konsequenzen: Guides sind Empfehlungen, keine Regeln."] },
+  { q:["Do we focus on playing relaxed or on winning events? Or do we aim for a middle ground, and what would that look like?","Rahat oynamaya mı yoksa etkinlikleri kazanmaya mı odaklanıyoruz? Yoksa orta yolu mu seçiyoruz, bu neye benzer?","Setzen wir auf entspanntes Spielen oder auf das Gewinnen von Events? Oder suchen wir einen Mittelweg, und wie würde der aussehen?"],
+    a:["Winning events is the priority – relaxed play comes second.","Etkinlikleri kazanmak öncelik – rahat oyun ikinci planda.","Events zu gewinnen hat Priorität – entspanntes Spielen kommt an zweiter Stelle."],
+    n:["Middle ground: go all-in on key events (e.g. KvK), stay relaxed otherwise.","Orta yol: önemli etkinliklerde (ör. KvK) tam gaz, diğer zamanlarda rahat.","Mittelweg: Bei wichtigen Events (z. B. KvK) voll durchziehen, sonst entspannt bleiben."],
+    b:["Relaxed play comes first – events are a nice bonus.","Önce rahat oyun – etkinlikler güzel bir bonus.","Entspanntes Spielen steht an erster Stelle – Events sind ein netter Bonus."] }
  ]},
- { section:"Members & Events", items:[
-  { q:"What criteria do we use to accept new members (power, activity, language, time zone)?",
-    a:"Strict criteria: minimum power and activity, shared language and fitting time zone required.",
-    n:"Guidelines for power/activity/language, with individual review of each applicant.",
-    b:"Open door: everyone who wants to play with us is welcome." },
-  { q:"How do we reward active players, e.g. with titles, ranks or priority for resources?",
-    a:"Clear merit system: most active players get titles, ranks and resource priority.",
-    n:"Occasional rewards for standout contributions (e.g. after events).",
-    b:"No special rewards: everyone is treated equally." }
+ { section:["Members & Events","Üyeler ve Etkinlikler","Mitglieder & Events"], items:[
+  { q:["What criteria do we use to accept new members (power, activity, language, time zone)?","Yeni üyeleri hangi kriterlere göre kabul ediyoruz (güç, aktiflik, dil, saat dilimi)?","Nach welchen Kriterien nehmen wir neue Mitglieder auf (Power, Aktivität, Sprache, Zeitzone)?"],
+    a:["Strict criteria: minimum power and activity, shared language and fitting time zone required.","Katı kriterler: minimum güç ve aktiflik, ortak dil ve uygun saat dilimi şart.","Strenge Kriterien: Mindest-Power und -Aktivität, gemeinsame Sprache und passende Zeitzone sind Pflicht."],
+    n:["Guidelines for power/activity/language, with individual review of each applicant.","Güç/aktiflik/dil için ana hatlar, her başvuru ayrıca değerlendirilir.","Richtwerte für Power/Aktivität/Sprache, mit individueller Prüfung jedes Bewerbers."],
+    b:["Open door: everyone who wants to play with us is welcome.","Açık kapı: bizimle oynamak isteyen herkes hoş geldi.","Offene Tür: Jeder, der mit uns spielen möchte, ist willkommen."] },
+  { q:["How do we reward active players, e.g. with titles, ranks or priority for resources?","Aktif oyuncuları nasıl ödüllendiriyoruz, ör. unvan, rütbe veya kaynaklarda öncelik ile?","Wie belohnen wir aktive Spieler, z. B. mit Titeln, Rängen oder Vorrang bei Ressourcen?"],
+    a:["Clear merit system: most active players get titles, ranks and resource priority.","Net bir liyakat sistemi: en aktif oyuncular unvan, rütbe ve kaynak önceliği alır.","Klares Leistungssystem: Die aktivsten Spieler bekommen Titel, Ränge und Ressourcen-Vorrang."],
+    n:["Occasional rewards for standout contributions (e.g. after events).","Öne çıkan katkılar için ara sıra ödüller (ör. etkinliklerden sonra).","Gelegentliche Belohnungen für herausragende Beiträge (z. B. nach Events)."],
+    b:["No special rewards: everyone is treated equally.","Özel ödül yok: herkese eşit davranılır.","Keine besonderen Belohnungen: Alle werden gleich behandelt."] }
  ]},
- { section:"Leadership", items:[
-  { q:"How do we split tasks among the R4/R3 (recruiting, events, diplomacy, guides)?",
-    a:"Fixed responsibilities: each R4/R3 owns one clearly defined area.",
-    n:"Main areas are assigned, but R4/R3 help each other out.",
-    b:"No fixed roles: everyone does what is needed at the moment." },
-  { q:"How do we make decisions: does R5 decide alone, do we vote, or do we need a majority in management?",
-    a:"R5 decides alone – fast and clear.",
-    n:"R5 decides after hearing the R4s' opinions.",
-    b:"Majority vote in management – every R4 has an equal say." },
-  { q:"How do we handle conflicts between members or within management itself?",
-    a:"Leadership steps in and decides – the ruling is binding.",
-    n:"Talk it out first, escalate to leadership only if that fails.",
-    b:"Parties settle it among themselves – leadership only mediates if asked." }
+ { section:["Leadership","Liderlik","Führung"], items:[
+  { q:["How do we split tasks among the R4/R3 (recruiting, events, diplomacy, guides)?","R4/R3 arasında görevleri nasıl paylaştırıyoruz (alım, etkinlikler, diplomasi, rehberler)?","Wie verteilen wir die Aufgaben unter R4/R3 (Rekrutierung, Events, Diplomatie, Guides)?"],
+    a:["Fixed responsibilities: each R4/R3 owns one clearly defined area.","Sabit sorumluluklar: her R4/R3 net tanımlı bir alandan sorumlu.","Feste Zuständigkeiten: Jeder R4/R3 betreut einen klar definierten Bereich."],
+    n:["Main areas are assigned, but R4/R3 help each other out.","Ana alanlar atanır, ama R4/R3 birbirine yardım eder.","Hauptbereiche sind zugeteilt, aber R4/R3 helfen sich gegenseitig."],
+    b:["No fixed roles: everyone does what is needed at the moment.","Sabit rol yok: herkes o an gerekeni yapar.","Keine festen Rollen: Jeder macht, was gerade nötig ist."] },
+  { q:["How do we make decisions: does R5 decide alone, do we vote, or do we need a majority in management?","Kararları nasıl alıyoruz: R5 tek başına mı karar verir, oylama mı yapıyoruz, yoksa yönetimde çoğunluk mu gerekir?","Wie treffen wir Entscheidungen: Entscheidet R5 allein, stimmen wir ab, oder brauchen wir eine Mehrheit in der Führung?"],
+    a:["R5 decides alone – fast and clear.","R5 tek başına karar verir – hızlı ve net.","R5 entscheidet allein – schnell und klar."],
+    n:["R5 decides after hearing the R4s' opinions.","R5, R4'lerin görüşünü aldıktan sonra karar verir.","R5 entscheidet, nachdem er die Meinungen der R4 gehört hat."],
+    b:["Majority vote in management – every R4 has an equal say.","Yönetimde çoğunluk oyu – her R4'ün eşit söz hakkı var.","Mehrheitsentscheid in der Führung – jeder R4 hat gleich viel Mitspracherecht."] },
+  { q:["How do we handle conflicts between members or within management itself?","Üyeler arasındaki veya yönetimin kendi içindeki çatışmaları nasıl çözüyoruz?","Wie gehen wir mit Konflikten zwischen Mitgliedern oder innerhalb der Führung um?"],
+    a:["Leadership steps in and decides – the ruling is binding.","Yönetim devreye girer ve karar verir – karar bağlayıcıdır.","Die Führung greift ein und entscheidet – die Entscheidung ist bindend."],
+    n:["Talk it out first, escalate to leadership only if that fails.","Önce konuşarak çözmeye çalışırız, olmazsa yönetime taşırız.","Zuerst reden, nur bei Misserfolg an die Führung eskalieren."],
+    b:["Parties settle it among themselves – leadership only mediates if asked.","Taraflar kendi aralarında çözer – yönetim yalnızca istenirse arabuluculuk yapar.","Die Beteiligten klären es unter sich – die Führung vermittelt nur auf Wunsch."] }
  ]},
- { section:"Future Leadership", items:[
-  { q:"Who do you see as R5, R4 and R3 in the future?", who:true }
+ { section:["Future Leadership","Gelecekteki Liderlik","Zukünftige Führung"], items:[
+  { q:["Who do you see as R5, R4 and R3 in the future?","Gelecekte R5, R4 ve R3 olarak kimleri görüyorsun?","Wen siehst du in Zukunft als R5, R4 und R3?"], who:true }
  ]}
 ];
 
-const KEY = "alliance-survey-v2";
+const KEY = "alliance-survey-v3";
 const store = { get(){ try { return localStorage.getItem(KEY); } catch(e){ return null; } }, set(v){ try { localStorage.setItem(KEY,v); } catch(e){} }, del(){ try { localStorage.removeItem(KEY); } catch(e){} } };
-let state; try { state = JSON.parse(store.get() || '{"name":"","ans":{},"txt":{},"who":{}}'); } catch(e){ state = {name:"",ans:{},txt:{},who:{}}; }
+let state; try { state = JSON.parse(store.get() || "null"); } catch(e){}
+if (!state) state = {name:"",ans:{},txt:{},who:{}};
 state.who = state.who || {};
+if (!state.lang) state.lang = (navigator.language||"").toLowerCase().startsWith("tr") ? 1 : 0;   // 0 = English, 1 = Türkçe
 const TOTAL = 11;
 const esc = v => (v||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+const T = k => UI[k][state.lang];
 const form = document.getElementById("form");
-let n = 0;
-const LBL = {a:"Option A", n:"Neutral", b:"Option B"};
-
-DATA.forEach(sec => {
-  const h = document.createElement("div"); h.className = "section"; h.textContent = sec.section; form.appendChild(h);
-  sec.items.forEach(it => {
-    n++; const id = n;
-    const d = document.createElement("div"); d.className = "q";
-    if (it.who) {
-      d.innerHTML = `<h2><span>${id}.</span>${it.q}</h2>` +
-        ["R5","R4","R3"].map(r => `<label class="whorow"><b>${r}</b><input class="name who" data-r="${r}" placeholder="Name(s) for ${r}" value="${esc(state.who[r])}"></label>`).join("") +
-        `<textarea data-id="${id}" placeholder="Reasons or comments (optional)">${esc(state.txt[id])}</textarea>`;
-      form.appendChild(d); return;
-    }
-    d.innerHTML = `<h2><span>${id}.</span>${it.q}</h2>` +
-      ["a","n","b"].map(k => `<label class="opt ${k}"><input type="radio" name="q${id}" value="${k}"${state.ans[id]===k?" checked":""}><b>${LBL[k]}</b>${it[k]}</label>`).join("") +
-      `<textarea data-id="${id}" placeholder="Your own answer or comment (optional)">${(state.txt[id]||"").replace(/</g,"&lt;")}</textarea>`;
-    form.appendChild(d);
-  });
-});
-
-document.getElementById("name").value = state.name || "";
 const save = () => { store.set(JSON.stringify(state)); progress(); };
+
+function render() {
+  const L = state.lang;
+  document.documentElement.lang = L ? "tr" : "en";
+  document.title = T("title");
+  document.getElementById("t-title").textContent = T("title");
+  document.getElementById("t-sub").textContent = T("sub");
+  document.getElementById("name").placeholder = T("name");
+  document.getElementById("send").textContent = T("send");
+  document.getElementById("copy").textContent = T("copy");
+  document.getElementById("reset").textContent = T("reset");
+  document.getElementById("l-en").className = L === 0 ? "on" : "";
+  document.getElementById("l-tr").className = L === 1 ? "on" : "";
+  form.innerHTML = "";
+  let n = 0;
+  DATA.forEach(sec => {
+    const h = document.createElement("div"); h.className = "section"; h.textContent = sec.section[L]; form.appendChild(h);
+    sec.items.forEach(it => {
+      n++; const id = n;
+      const d = document.createElement("div"); d.className = "q";
+      if (it.who) {
+        d.innerHTML = `<h2><span>${id}.</span>${it.q[L]}</h2>` +
+          ["R5","R4","R3"].map(r => `<label class="whorow"><b>${r}</b><input class="name who" data-r="${r}" placeholder="${T("whoPh")} ${r}" value="${esc(state.who[r])}"></label>`).join("") +
+          `<textarea data-id="${id}" placeholder="${T("why")}">${esc(state.txt[id])}</textarea>`;
+      } else {
+        d.innerHTML = `<h2><span>${id}.</span>${it.q[L]}</h2>` +
+          [["a","lblA"],["n","lblN"],["b","lblB"]].map(([k,l]) => `<label class="opt ${k}"><input type="radio" name="q${id}" value="${k}"${state.ans[id]===k?" checked":""}><b>${T(l)}</b>${it[k][L]}</label>`).join("") +
+          `<textarea data-id="${id}" placeholder="${T("free")}">${esc(state.txt[id])}</textarea>`;
+      }
+      form.appendChild(d);
+    });
+  });
+  document.getElementById("name").value = state.name || "";
+  progress();
+}
 function progress() {
   const c = Object.keys(state.ans).length + (Object.values(state.who).some(v => (v||"").trim()) ? 1 : 0);
   document.getElementById("bar").style.width = (c/TOTAL*100) + "%";
-  document.getElementById("pcount").textContent = c + " / " + TOTAL + " answered";
+  document.getElementById("pcount").textContent = c + " / " + TOTAL + " " + T("answered");
 }
+document.querySelectorAll(".lang button").forEach(b => b.onclick = () => { state.lang = b.dataset.l === "tr" ? 1 : 0; save(); render(); });
 form.addEventListener("change", e => { if (e.target.type === "radio") { state.ans[e.target.name.slice(1)] = e.target.value; save(); } });
 form.addEventListener("input", e => { if (e.target.classList.contains("who")) { state.who[e.target.dataset.r] = e.target.value; save(); return; } if (e.target.tagName === "TEXTAREA") { state.txt[e.target.dataset.id] = e.target.value; save(); } });
 document.getElementById("name").addEventListener("input", e => { state.name = e.target.value; save(); });
 
+// The text that is sent / copied is always German, whatever language the person answered in.
 function build() {
-  let out = "ALLIANCE QUESTIONS – ANSWERS\n" + (state.name ? "From: " + state.name + "\n" : "") + "\n";
+  const D = 2, LANG = state.lang ? "Türkisch" : "Englisch";
+  let out = "ALLIANZ-FRAGEN – ANTWORTEN\nVon: " + state.name.trim() + "\nSprache der Umfrage: " + LANG + "\n\n";
   let i = 0;
   DATA.forEach(sec => sec.items.forEach(it => {
     i++;
+    const free = (state.txt[i]||"").trim();
+    const note = free ? "   ✎ Freitext (" + (state.lang ? "Original, Türkisch" : "Original, Englisch") + "): " + free + "\n" : "";
     if (it.who) {
-      out += i + ". " + it.q + "\n" + ["R5","R4","R3"].map(r => "   " + r + ": " + ((state.who[r]||"").trim() || "(no suggestion)")).join("\n") + "\n";
-      if ((state.txt[i]||"").trim()) out += "   ✎ " + state.txt[i].trim() + "\n";
-      out += "\n"; return;
+      out += i + ". " + it.q[D] + "\n" + ["R5","R4","R3"].map(r => "   " + r + ": " + ((state.who[r]||"").trim() || "(kein Vorschlag)")).join("\n") + "\n" + note + "\n";
+      return;
     }
     const k = state.ans[i];
-    out += i + ". " + it.q + "\n   → " + (k ? LBL[k] + ": " + it[k] : "(no choice)") + "\n";
-    if ((state.txt[i]||"").trim()) out += "   ✎ " + state.txt[i].trim() + "\n";
-    out += "\n";
+    out += i + ". " + it.q[D] + "\n   → " + (k ? UI[{a:"lblA",n:"lblN",b:"lblB"}[k]][D] + ": " + it[k][D] : "(keine Auswahl)") + "\n" + note + "\n";
   }));
   return out;
 }
@@ -178,39 +224,40 @@ function needName() {
   const el = document.getElementById("name");
   if ((state.name || "").trim()) { el.style.outline = ""; return true; }
   el.style.outline = "2px solid var(--a)"; el.focus(); el.scrollIntoView({block:"center"});
-  toast("Please enter your in-game name first"); return false;
+  toast(T("needName")); return false;
 }
 document.getElementById("copy").onclick = async () => {
   if (!needName()) return;
   const txt = build(), o = document.getElementById("out");
-  try { await navigator.clipboard.writeText(txt); toast("Copied!"); }
-  catch { o.style.display = "block"; o.value = txt; o.select(); toast("Select & copy the text below"); }
+  try { await navigator.clipboard.writeText(txt); toast(T("copied")); }
+  catch { o.style.display = "block"; o.value = txt; o.select(); toast(T("selcopy")); }
 };
 // Web3Forms access key (sends answers by e-mail to the form owner). Leave empty to disable sending.
 const ACCESS_KEY = "69618b23-e737-42d3-9fb8-6c544ea11b4e";
 document.getElementById("send").onclick = async () => {
   const btn = document.getElementById("send");
-  if (!ACCESS_KEY) { toast("Sending is not set up yet – use Copy"); return; }
+  if (!ACCESS_KEY) { toast(T("noKey")); return; }
   if (!needName()) return;
-  if (!Object.keys(state.ans).length && !Object.values(state.who).some(v => (v||"").trim())) { toast("Please answer at least one question"); return; }
-  btn.disabled = true; btn.textContent = "Sending…";
+  if (!Object.keys(state.ans).length && !Object.values(state.who).some(v => (v||"").trim())) { toast(T("needOne")); return; }
+  btn.disabled = true; btn.textContent = T("sending");
   try {
     const res = await fetch("https://api.web3forms.com/submit", { method:"POST",
       headers:{"Content-Type":"application/json", "Accept":"application/json"},
-      body: JSON.stringify({ access_key:ACCESS_KEY, subject:"Alliance Survey – " + state.name.trim(),
+      body: JSON.stringify({ access_key:ACCESS_KEY, subject:"Alliance Survey – " + state.name.trim() + (state.lang ? " (TR)" : " (EN)"),
         from_name: state.name.trim(), message: build() }) });
     const j = await res.json();
     if (!res.ok || !j.success) throw new Error(j.message || res.status);
-    btn.textContent = "Sent ✓"; toast("Thanks! Your answers were sent.");
-    setTimeout(() => { btn.disabled = false; btn.textContent = "Send answers"; }, 4000);
+    btn.textContent = T("sentBtn"); toast(T("thanks"));
+    setTimeout(() => { btn.disabled = false; btn.textContent = T("send"); }, 4000);
   } catch (e) {
-    btn.disabled = false; btn.textContent = "Send answers"; toast("Sending failed – please use Copy instead");
+    btn.disabled = false; btn.textContent = T("send"); toast(T("fail"));
   }
 };
 document.getElementById("reset").onclick = () => {
-  store.del(); state = {name:"",ans:{},txt:{},who:{}}; location.reload();
+  if (!confirm(T("confirmReset"))) return;
+  const l = state.lang; store.del(); state = {name:"",ans:{},txt:{},who:{},lang:l}; save(); render();
 };
-progress();
+render();
 </script>
 </body>
 </html>
