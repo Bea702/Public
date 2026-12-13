@@ -56,19 +56,19 @@
 </div>
 
 <script>
-const MAX = 6;
+const MAX = 5;
 const CANDIDATES = ["BLUE","CatchTheseBells","ConfusingUniElf","General Steve","Jacqu","Jingle Baz","KNIGHTMARE","Krampmas_Kıyamet","LAHİNLUG","Rudolf's_tani","Smiley","ŞuffyOnFluffy"];
 // Each text: [English, Türkçe, Deutsch]. Answers are always sent to the organiser in German.
 const UI = {
   title:["R3 Vote","R3 Oylaması","R3-Abstimmung"],
-  sub:["Who should be our R3? You have 6 votes – pick up to 6 players (one vote per player).","R3'ümüz kim olmalı? 6 oy hakkın var – en fazla 6 oyuncu seç (oyuncu başına bir oy).",""],
+  sub:["Who should be our R3? You have 5 votes – pick up to 5 players (one vote per player).","R3'ümüz kim olmalı? 5 oy hakkın var – en fazla 5 oyuncu seç (oyuncu başına bir oy).",""],
   name:["Your in-game name (required)","Oyun içi adın (zorunlu)",""],
-  q:["Pick up to 6 players for R3","R3 için en fazla 6 oyuncu seç","Stimmen für R3"],
+  q:["Pick up to 5 players for R3","R3 için en fazla 5 oyuncu seç","Stimmen für R3"],
   note:["Comment (optional)","Yorum (isteğe bağlı)",""],
   send:["Send vote","Oyu gönder",""],
   needName:["Please enter your in-game name first","Lütfen önce oyun içi adını gir",""],
   needVote:["Please pick at least one player","Lütfen en az bir oyuncu seç",""],
-  max:["You only have 6 votes","Sadece 6 oy hakkın var",""],
+  max:["You only have 5 votes","Sadece 5 oy hakkın var",""],
   sending:["Sending…","Gönderiliyor…",""],
   sentBtn:["Sent ✓","Gönderildi ✓",""],
   thanks:["Thanks! Your vote was sent.","Teşekkürler! Oyun gönderildi.",""],
@@ -78,6 +78,7 @@ const KEY = "alliance-r3-vote-v1";
 const store = { get(){ try { return localStorage.getItem(KEY); } catch(e){ return null; } }, set(v){ try { localStorage.setItem(KEY,v); } catch(e){} } };
 let state; try { state = JSON.parse(store.get() || "null"); } catch(e){}
 if (!state) state = { name:"", picks:[], note:"" };
+state.picks = (state.picks||[]).slice(0, MAX);
 if (state.lang === undefined) state.lang = (navigator.language||"").toLowerCase().startsWith("tr") ? 1 : 0;
 const T = k => UI[k][state.lang];
 const $ = id => document.getElementById(id);
