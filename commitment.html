@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alliance – Your Commitment</title>
+<style>
+  :root { --bg:#0f1420; --card:#181f30; --line:#2a3350; --text:#e8ecf5; --muted:#8e99b8; --a:#e5534b; --n:#d9a441; --b:#3fb27f; --accent:#6c8cff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+  .wrap { max-width:720px; margin:0 auto; padding:28px 16px 80px; }
+  h1 { margin:0 0 4px; font-size:1.8rem; }
+  .sub { color:var(--muted); margin-bottom:20px; }
+  .name { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); font-size:1rem; margin-bottom:6px; }
+  .q { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin:14px 0; }
+  .q h2 { margin:0 0 12px; font-size:1.05rem; }
+  .q h2 span { color:var(--accent); margin-right:6px; }
+  .opt { display:block; position:relative; border:1.5px solid var(--line); border-radius:10px; padding:11px 12px 11px 42px; margin:8px 0; cursor:pointer; transition:.15s; }
+  .opt:hover { background:#1e2740; }
+  .opt input { position:absolute; left:14px; top:15px; width:16px; height:16px; accent-color:var(--b); }
+  .opt:has(input:checked) { border-color:var(--b); background:rgba(63,178,127,.12); }
+  .roles { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .role { display:block; text-align:center; border:1.5px solid var(--line); border-radius:10px; padding:14px 6px; cursor:pointer; transition:.15s; }
+  .role input { display:none; }
+  .role b { display:block; font-size:1.3rem; }
+  .role small { color:var(--muted); font-size:.75rem; }
+  .role:hover { background:#1e2740; }
+  .role:has(input:checked) { border-color:var(--accent); background:rgba(108,140,255,.15); }
+  @media (max-width:420px){ .roles { grid-template-columns:repeat(2,1fr); } }
+  textarea { width:100%; min-height:64px; margin-top:10px; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:#121828; color:var(--text); font:inherit; resize:vertical; }
+  textarea:focus,.name:focus { outline:2px solid var(--accent); border-color:transparent; }
+  .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:24px; }
+  button { padding:11px 18px; border-radius:10px; border:0; font-size:1rem; font-weight:600; cursor:pointer; background:var(--accent); color:#fff; }
+  button:disabled { opacity:.6; cursor:default; }
+  .lang { display:flex; gap:6px; justify-content:flex-end; margin-bottom:6px; }
+  .lang button { padding:6px 12px; font-size:.85rem; background:var(--card); border:1px solid var(--line); color:var(--muted); }
+  .lang button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .toast { color:var(--b); align-self:center; font-size:.9rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="lang"><button data-l="en" id="l-en">English</button><button data-l="tr" id="l-tr">Türkçe</button></div>
+  <h1 id="t-title"></h1>
+  <div class="sub" id="t-sub"></div>
+
+  <input class="name" id="name" required aria-required="true">
+
+  <div class="q">
+    <h2><span>1.</span><span id="t-q1" style="color:inherit;margin:0"></span></h2>
+    <label class="opt"><input type="checkbox" id="c1"><span id="t-c1"></span></label>
+    <label class="opt"><input type="checkbox" id="c2"><span id="t-c2"></span></label>
+  </div>
+
+  <div class="q">
+    <h2><span>2.</span><span id="t-q2" style="color:inherit;margin:0"></span></h2>
+    <div class="roles" id="roles"></div>
+    <textarea id="note"></textarea>
+  </div>
+
+  <div class="actions">
+    <button id="send"></button>
+    <span class="toast" id="toast"></span>
+  </div>
+</div>
+
+<script>
+// Each text: [English, Türkçe, Deutsch]. Answers are always sent to the organiser in German.
+const UI = {
+  title:["Your Commitment","Taahhüdün","Dein Commitment"],
+  sub:["Thanks for taking part in the survey! The results are in – now we'd like to know who's on board.","Ankete katıldığın için teşekkürler! Sonuçlar belli oldu – şimdi kimlerin bizimle olduğunu bilmek istiyoruz.",""],
+  name:["Your in-game name (required)","Oyun içi adın (zorunlu)",""],
+  q1:["Tick what applies to you","Senin için geçerli olanları işaretle","Zustimmung"],
+  c1:["I accept the results of the vote and will stick to the rules and decisions the majority agreed on.","Oylamanın sonuçlarını kabul ediyorum ve çoğunluğun kararlaştırdığı kurallara ve kararlara uyacağım.","Ich akzeptiere das Ergebnis der Abstimmung und halte mich an die Regeln und Entscheidungen, auf die sich die Mehrheit geeinigt hat."],
+  c2:["I want to actively help lead the alliance in the future (R5 / R4 / R3).","Gelecekte ittifakın yönetiminde aktif olarak yer almak istiyorum (R5 / R4 / R3).","Ich möchte die Allianz in Zukunft aktiv mitführen (R5 / R4 / R3)."],
+  q2:["Which role do you see yourself in, in the future?","Gelecekte kendini hangi rolde görüyorsun?","Welche Rolle siehst du für dich in Zukunft?"],
+  r5:["Leader","Lider","Leader"], r4:["Officer","Subay","Offizier"], r3:["Helper","Yardımcı","Helfer"], r2:["Member","Üye","Mitglied"],
+  note:["Comment (optional)","Yorum (isteğe bağlı)",""],
+  send:["Send","Gönder",""],
+  needName:["Please enter your in-game name first","Lütfen önce oyun içi adını gir",""],
+  needRole:["Please pick a role","Lütfen bir rol seç",""],
+  sending:["Sending…","Gönderiliyor…",""],
+  sentBtn:["Sent ✓","Gönderildi ✓",""],
+  thanks:["Thanks! Your answer was sent.","Teşekkürler! Cevabın gönderildi.",""],
+  fail:["Sending failed – please try again","Gönderilemedi – lütfen tekrar dene",""]
+};
+const ROLES = ["R5","R4","R3","R2"];
+const KEY = "alliance-commitment-v1";
+const store = { get(){ try { return localStorage.getItem(KEY); } catch(e){ return null; } }, set(v){ try { localStorage.setItem(KEY,v); } catch(e){} } };
+let state; try { state = JSON.parse(store.get() || "null"); } catch(e){}
+if (!state) state = { name:"", c1:false, c2:false, role:"", note:"" };
+if (state.lang === undefined) state.lang = (navigator.language||"").toLowerCase().startsWith("tr") ? 1 : 0;
+const T = k => UI[k][state.lang];
+const $ = id => document.getElementById(id);
+const save = () => store.set(JSON.stringify(state));
+
+function render() {
+  const L = state.lang;
+  document.documentElement.lang = L ? "tr" : "en";
+  document.title = T("title");
+  ["title","sub","q1","c1","c2","q2"].forEach(k => $("t-"+k).textContent = T(k));
+  $("name").placeholder = T("name"); $("note").placeholder = T("note"); $("send").textContent = T("send");
+  $("l-en").className = L === 0 ? "on" : ""; $("l-tr").className = L === 1 ? "on" : "";
+  $("roles").innerHTML = ROLES.map(r => `<label class="role"><input type="radio" name="role" value="${r}"${state.role===r?" checked":""}><b>${r}</b><small>${T(r.toLowerCase())}</small></label>`).join("");
+  $("name").value = state.name; $("note").value = state.note; $("c1").checked = state.c1; $("c2").checked = state.c2;
+}
+document.querySelectorAll(".lang button").forEach(b => b.onclick = () => { state.lang = b.dataset.l === "tr" ? 1 : 0; save(); render(); });
+$("name").oninput = e => { state.name = e.target.value; save(); };
+$("note").oninput = e => { state.note = e.target.value; save(); };
+$("c1").onchange = e => { state.c1 = e.target.checked; save(); };
+$("c2").onchange = e => { state.c2 = e.target.checked; save(); };
+$("roles").onchange = e => { state.role = e.target.value; save(); };
+
+const toast = m => { const t = $("toast"); t.textContent = m; setTimeout(() => t.textContent = "", 3000); };
+
+// The text that is sent is always German, whatever language the person answered in.
+function build() {
+  const D = 2, yn = v => v ? "JA ✓" : "nein";
+  let out = "ALLIANZ – COMMITMENT\nVon: " + state.name.trim() + "\nSprache: " + (state.lang ? "Türkisch" : "Englisch") + "\n\n";
+  out += "1. " + UI.c1[D] + "\n   → " + yn(state.c1) + "\n\n";
+  out += "   " + UI.c2[D] + "\n   → " + yn(state.c2) + "\n\n";
+  out += "2. " + UI.q2[D] + "\n   → " + state.role + " (" + UI[state.role.toLowerCase()][D] + ")\n";
+  if (state.note.trim()) out += "   ✎ Kommentar (Original): " + state.note.trim() + "\n";
+  return out;
+}
+
+// Web3Forms access key (sends answers by e-mail to the form owner).
+const ACCESS_KEY = "69618b23-e737-42d3-9fb8-6c544ea11b4e";
+$("send").onclick = async () => {
+  const btn = $("send");
+  if (!state.name.trim()) { $("name").style.outline = "2px solid var(--a)"; $("name").focus(); toast(T("needName")); return; }
+  $("name").style.outline = "";
+  if (!state.role) { toast(T("needRole")); return; }
+  btn.disabled = true; btn.textContent = T("sending");
+  try {
+    const res = await fetch("https://api.web3forms.com/submit", { method:"POST",
+      headers:{"Content-Type":"application/json","Accept":"application/json"},
+      body: JSON.stringify({ access_key:ACCESS_KEY,
+        subject:"Alliance Commitment – " + state.name.trim() + " – " + state.role,
+        from_name: state.name.trim(), message: build() }) });
+    const j = await res.json();
+    if (!res.ok || !j.success) throw new Error(j.message || res.status);
+    btn.textContent = T("sentBtn"); toast(T("thanks"));
+    setTimeout(() => { btn.disabled = false; btn.textContent = T("send"); }, 4000);
+  } catch (e) {
+    btn.disabled = false; btn.textContent = T("send"); toast(T("fail"));
+  }
+};
+render();
+</script>
+</body>
+</html>
