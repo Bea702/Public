@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tasks</title>
+<style>
+  :root { --bg:#0f1420; --card:#181f30; --line:#2a3350; --text:#e8ecf5; --muted:#8e99b8; --a:#e5534b; --b:#3fb27f; --accent:#6c8cff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); line-height:1.5; }
+  .wrap { max-width:720px; margin:0 auto; padding:28px 16px 80px; }
+  h1 { margin:0 0 4px; font-size:1.8rem; }
+  .sub { color:var(--muted); margin-bottom:20px; }
+  .name { width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); font-size:1rem; margin-bottom:6px; }
+  .q { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin:14px 0; }
+  .head { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:10px; }
+  .head h2 { margin:0; font-size:1.05rem; }
+  .count { font-weight:700; padding:3px 10px; border-radius:99px; background:var(--line); white-space:nowrap; }
+  .count.full { background:var(--b); color:#0f1420; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  @media (max-width:420px){ .grid { grid-template-columns:1fr; } }
+  .cand { display:flex; align-items:center; gap:10px; border:1.5px solid var(--line); border-radius:10px; padding:11px 12px; cursor:pointer; transition:.15s; word-break:break-word; }
+  .cand input { width:18px; height:18px; accent-color:var(--b); flex:none; }
+  .cand:hover { background:#1e2740; }
+  .cand:has(input:checked) { border-color:var(--b); background:rgba(63,178,127,.12); }
+  .cand:has(input:disabled:not(:checked)) { opacity:.45; cursor:default; }
+  .note { display:block; color:var(--muted); font-size:.78rem; font-style:italic; line-height:1.3; margin-top:2px; }
+  textarea { width:100%; min-height:64px; margin-top:12px; padding:10px 12px; border-radius:10px; border:1px solid var(--line); background:#121828; color:var(--text); font:inherit; resize:vertical; }
+  textarea:focus,.name:focus { outline:2px solid var(--accent); border-color:transparent; }
+  .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:24px; }
+  button { padding:11px 18px; border-radius:10px; border:0; font-size:1rem; font-weight:600; cursor:pointer; background:var(--accent); color:#fff; }
+  button:disabled { opacity:.6; cursor:default; }
+  .lang { display:flex; gap:6px; justify-content:flex-end; margin-bottom:6px; }
+  .lang button { padding:6px 12px; font-size:.85rem; background:var(--card); border:1px solid var(--line); color:var(--muted); }
+  .lang button.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .toast { color:var(--b); align-self:center; font-size:.9rem; }
+  .cand.noinfo small.note{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="lang"><button data-l="en" id="l-en">English</button><button data-l="tr" id="l-tr">Türkçe</button></div>
+  <h1 id="t-title"></h1>
+  <div class="sub" id="t-sub"></div>
+
+  <input class="name" id="name" required aria-required="true">
+
+  <div class="q">
+    <div class="head"><h2 id="t-q"></h2><span class="count" id="count"></span></div>
+    <div class="grid" id="grid" style="grid-template-columns:1fr"></div>
+    <textarea id="note"></textarea>
+  </div>
+
+  <div class="actions">
+    <button id="send"></button>
+    <span class="toast" id="toast"></span>
+  </div>
+</div>
+
+<script>
+// Tasks: id, [English, Türkçe, Deutsch] name, [English, Türkçe] description (empty = not shown yet)
+const TASKS = [
+  {id:"BT1",  n:["BT 1","BT 1","BT 1"], d:["",""]},
+  {id:"BT2",  n:["BT 2","BT 2","BT 2"], d:["",""]},
+  {id:"SANC", n:["Sanctuary and Fortress","Sığınak ve Kale","Heiligtum und Festung"], d:["",""]},
+  {id:"SL1",  n:["SL Legion 1","SL Lejyon 1","SL Legion 1"], d:["",""]},
+  {id:"SL2",  n:["SL Legion 2","SL Lejyon 2","SL Legion 2"], d:["",""]},
+  {id:"TRI1", n:["Tri Alliance L1","Tri İttifak L1","Tri Allianz L1"], d:["",""]},
+  {id:"TRI2", n:["Tri Alliance L2","Tri İttifak L2","Tri Allianz L2"], d:["",""]},
+  {id:"AC",   n:["Support DNKY with Alliance Championship","Alliance Championship'te DNKY'ye destek","DNKY bei der Alliance Championship unterstützen"], d:["",""]},
+  {id:"GUIDE",n:["Guides for other events","Diğer etkinlikler için rehberler","Anleitungen für andere Events"], d:["",""]},
+  {id:"TRACK",n:["Tracking players who push in events","Etkinliklerde push yapan oyuncuları takip etme","Spieler beobachten, die in Events pushen"], d:["",""]}
+];
+const UI = {
+  title:["Tasks","Görevler","Aufgaben"],
+  sub:["Which tasks would you take on? Pick as many as you like. We need two players per task, so someone can cover when another is away. It is fine if you don't know how yet: we guide and support you.","Hangi görevleri üstlenirsin? İstediğin kadar seç. Her görev için iki oyuncu lazım, biri yokken diğeri devralsın. Nasıl yapılacağını bilmiyorsan sorun değil: seni yönlendirir ve destekleriz.",""],
+  name:["Your in-game name (required)","Oyun içi adın (zorunlu)",""],
+  q:["Pick your tasks","Görevlerini seç","Gewählte Aufgaben"],
+  note:["Anything else you want to tell us (optional)","Eklemek istediğin bir şey (isteğe bağlı)",""],
+  send:["Send","Gönder",""],
+  needName:["Please enter your in-game name first","Lütfen önce oyun içi adını gir",""],
+  needVote:["Please pick at least one task","Lütfen en az bir görev seç",""],
+  sending:["Sending…","Gönderiliyor…",""],
+  sentBtn:["Sent ✓","Gönderildi ✓",""],
+  thanks:["Thanks! Your answer was sent.","Teşekkürler! Cevabın gönderildi.",""],
+  fail:["Sending failed – please try again","Gönderilemedi – lütfen tekrar dene",""]
+};
+const KEY = "alliance-tasks-v1";
+const store = { get(){ try { return localStorage.getItem(KEY); } catch(e){ return null; } }, set(v){ try { localStorage.setItem(KEY,v); } catch(e){} } };
+let state; try { state = JSON.parse(store.get() || "null"); } catch(e){}
+if (!state) state = { name:"", picks:[], note:"" };
+if (state.lang === undefined) state.lang = (navigator.language||"").toLowerCase().startsWith("tr") ? 1 : 0;
+const T = k => UI[k][state.lang];
+const $ = id => document.getElementById(id);
+const save = () => store.set(JSON.stringify(state));
+const esc = v => v.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");
+
+function updateCount() { $("count").textContent = state.picks.length + " / " + TASKS.length; }
+function render() {
+  const L = state.lang;
+  document.documentElement.lang = L ? "tr" : "en";
+  document.title = T("title");
+  $("t-title").textContent = T("title"); $("t-sub").textContent = T("sub"); $("t-q").textContent = T("q");
+  $("name").placeholder = T("name"); $("note").placeholder = T("note"); $("send").textContent = T("send");
+  $("l-en").className = L === 0 ? "on" : ""; $("l-tr").className = L === 1 ? "on" : "";
+  $("grid").innerHTML = TASKS.map(t => `<label class="cand"><input type="checkbox" value="${esc(t.id)}"${state.picks.includes(t.id)?" checked":""}><span>${esc(t.n[L])}${t.d[L] ? `<small class="note">${esc(t.d[L])}</small>` : ""}</span></label>`).join("");
+  $("name").value = state.name; $("note").value = state.note;
+  updateCount();
+}
+document.querySelectorAll(".lang button").forEach(b => b.onclick = () => { state.lang = b.dataset.l === "tr" ? 1 : 0; save(); render(); });
+$("name").oninput = e => { state.name = e.target.value; save(); };
+$("note").oninput = e => { state.note = e.target.value; save(); };
+$("grid").onchange = e => {
+  const v = e.target.value;
+  if (e.target.checked) state.picks.push(v); else state.picks = state.picks.filter(p => p !== v);
+  save(); updateCount();
+};
+const toast = m => { const t = $("toast"); t.textContent = m; setTimeout(() => t.textContent = "", 3000); };
+
+function build() {
+  const picks = TASKS.filter(t => state.picks.includes(t.id));
+  let out = "AUFGABEN-ABSTIMMUNG\nVon: " + state.name.trim() + "\nSprache: " + (state.lang ? "Türkisch" : "Englisch") + "\n\n";
+  out += "Gewählte Aufgaben (" + picks.length + "):\n" + picks.map(t => "   ✓ " + t.n[2]).join("\n") + "\n";
+  if (state.note.trim()) out += "\n✎ Freitext (Original): " + state.note.trim() + "\n";
+  return out;
+}
+
+// Web3Forms access key (sends answers by e-mail to the form owner).
+const ACCESS_KEY = "69618b23-e737-42d3-9fb8-6c544ea11b4e";
+$("send").onclick = async () => {
+  const btn = $("send");
+  if (!state.name.trim()) { $("name").style.outline = "2px solid var(--a)"; $("name").focus(); toast(T("needName")); return; }
+  $("name").style.outline = "";
+  if (!state.picks.length) { toast(T("needVote")); return; }
+  btn.disabled = true; btn.textContent = T("sending");
+  try {
+    const res = await fetch("https://api.web3forms.com/submit", { method:"POST",
+      headers:{"Content-Type":"application/json","Accept":"application/json"},
+      body: JSON.stringify({ access_key:ACCESS_KEY, subject:"Tasks – " + state.name.trim(),
+        from_name: state.name.trim(), message: build() }) });
+    const j = await res.json();
+    if (!res.ok || !j.success) throw new Error(j.message || res.status);
+    btn.textContent = T("sentBtn"); toast(T("thanks"));
+    setTimeout(() => { btn.disabled = false; btn.textContent = T("send"); }, 4000);
+  } catch (e) {
+    btn.disabled = false; btn.textContent = T("send"); toast(T("fail"));
+  }
+};
+render();
+</script>
+</body>
+</html>
